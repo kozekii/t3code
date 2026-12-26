@@ -35,7 +35,7 @@ jobs:
 
       - name: Run mobile revert unit tests
         working-directory: apps/mobile
-        run: pnpm exec vitest run src/features/threads/threadRevert.test.ts
+        run: pnpm exec vp test run src/features/threads/threadRevert.test.ts
 
       - name: Prebuild Android (preview)
         working-directory: apps/mobile
