@@ -431,8 +431,11 @@ import {
 } from "./fileChipMenu";
 import {
   findLatestTurnChangingFile,
+  findRevertCheckpoint,
   type ThreadCheckpointSummary,
 } from "@t3tools/client-runtime/state/thread-checkpoints";
+import { deriveMobileRevertTurnCountByUserMessageId } from "./threadRevert";
+import type { RevertToMessageRequest } from "./useRevertToMessage";
 import { getReviewSectionIdForCheckpoint } from "../review/reviewModel";
 import { setReviewSelectedSectionIdForThread } from "../review/reviewState";
 import { mediaLibraryKind } from "../../lib/saveToMediaLibrary";
@@ -516,6 +519,8 @@ export interface ThreadFeedProps {
   readonly queuedMessages: ReadonlyArray<QueuedThreadMessage>;
   readonly dispatchingMessageId: MessageId | null;
   readonly onEditPendingMessage: ((message: QueuedThreadMessage) => void) | null;
+  readonly onRevertToMessage?: ((request: RevertToMessageRequest) => void) | null;
+  readonly isRevertingCheckpoint?: boolean;
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
   /** Null while the thread's creation is queued: reading detail then caches a not-found as deleted. */
@@ -1484,6 +1489,11 @@ const NO_CHECKPOINT_SUMMARIES_ATOM = Atom.make<ReadonlyArray<ThreadCheckpointSum
   Atom.keepAlive,
   Atom.withLabel("mobile:thread-feed:checkpoint-summaries:null"),
 );
+const NO_REVERT_PROJECTION_ATOM = Atom.make(null).pipe(
+  Atom.keepAlive,
+  Atom.withLabel("mobile:thread-feed:revert-projection:null"),
+);
+const EMPTY_REVERT_TURN_COUNTS: ReadonlyMap<MessageId, number> = new Map();
 
 /**
  * A turn's checkpoint lands after the message that names its file; iOS builds link menus on
@@ -2357,6 +2367,8 @@ function renderFeedEntry(
     | "skills"
     | "dispatchingMessageId"
     | "onEditPendingMessage"
+    | "onRevertToMessage"
+    | "isRevertingCheckpoint"
     | "threadId"
     | "workspaceRoot"
     | "worktreeSetup"
@@ -2366,6 +2378,7 @@ function renderFeedEntry(
     readonly setupDetailsOpen: boolean;
     readonly onOpenSetupDetails: () => void;
     readonly pendingFoldMessageId: string | null;
+    readonly revertTurnCountByMessageId: ReadonlyMap<MessageId, number>;
     readonly formatMessageTime: (input: string) => string;
     readonly copiedRowId: string | null;
     readonly expandedWorkRows: Record<string, boolean>;
@@ -3167,6 +3180,30 @@ function renderFeedEntry(
                     if (entry.pendingMessage && props.onEditPendingMessage) {
                       props.onEditPendingMessage(entry.pendingMessage);
                     }
+                  }}
+                >
+                  <SymbolView name="pencil" size={14} tintColor={iconSubtleColor} />
+                </Pressable>
+              ) : null}
+              {props.onRevertToMessage != null &&
+              !entry.pendingMessage &&
+              props.revertTurnCountByMessageId.has(message.id) ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={m(msg("Edit from here"))}
+                  disabled={props.isRevertingCheckpoint === true}
+                  hitSlop={8}
+                  className="size-7 items-center justify-center"
+                  style={props.isRevertingCheckpoint === true ? { opacity: 0.4 } : undefined}
+                  onPress={() => {
+                    const turnCount = props.revertTurnCountByMessageId.get(message.id);
+                    if (turnCount === undefined || !props.onRevertToMessage) return;
+                    props.onRevertToMessage({
+                      turnCount,
+                      messageId: message.id,
+                      text: message.text,
+                      ...(message.context !== undefined ? { context: message.context } : {}),
+                    });
                   }}
                 >
                   <SymbolView name="pencil" size={14} tintColor={iconSubtleColor} />
@@ -4570,6 +4607,37 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   );
   const reviewCommentColors = useReviewCommentColors();
   const unsettledTurnId = threadFeedRunIsUnsettled(props.latestRun) ? props.latestRun.runId : null;
+  const revertActiveRef = props.onRevertToMessage != null ? props.detailRef : null;
+  const revertCheckpoints = useAtomValue(
+    revertActiveRef !== null
+      ? environmentThreadDetails.checkpointSummariesAtom(revertActiveRef)
+      : NO_CHECKPOINT_SUMMARIES_ATOM,
+  );
+  const revertProjection = useAtomValue(
+    revertActiveRef !== null
+      ? environmentThreadDetails.quietThreadAtom(revertActiveRef)
+      : NO_REVERT_PROJECTION_ATOM,
+  );
+  const revertTurnCountByMessageId = useMemo(() => {
+    if (props.onRevertToMessage == null) return EMPTY_REVERT_TURN_COUNTS;
+    const threadStartCheckpointAvailable =
+      revertProjection != null &&
+      !revertProjection.hasMoreHistory &&
+      findRevertCheckpoint(revertProjection, 0) !== undefined;
+    return deriveMobileRevertTurnCountByUserMessageId({
+      feed: props.feed,
+      checkpoints: revertCheckpoints,
+      historyGaps: revertProjection?.historyGaps,
+      threadStartCheckpointAvailable,
+      unsettledRunId: unsettledTurnId,
+    });
+  }, [
+    props.onRevertToMessage,
+    props.feed,
+    revertCheckpoints,
+    revertProjection,
+    unsettledTurnId,
+  ]);
   const runlessWorkActive = props.runlessWorkActive ?? false;
   const compactionLabelsByEntryId = useMemo(
     () => threadFeedCompactionLabels(props.feed, m),
@@ -4590,6 +4658,8 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     canCiteInThread: props.canCiteInThread,
     onCiteAssistantText: props.onCiteAssistantText,
     formatMessageTime,
+    revertTurnCountByMessageId,
+    isRevertingCheckpoint: props.isRevertingCheckpoint,
     worktreeSetup: props.worktreeSetup,
     preparingWorktree: props.preparingWorktree,
     dispatchingMessageId: props.dispatchingMessageId,
@@ -5485,6 +5555,9 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             setupDetailsOpen,
             onOpenSetupDetails: openSetupDetails,
             onEditPendingMessage: props.onEditPendingMessage,
+            onRevertToMessage: props.onRevertToMessage,
+            isRevertingCheckpoint: props.isRevertingCheckpoint,
+            revertTurnCountByMessageId,
             onOpenAgents: props.onOpenAgents,
             onUseArtifactTemplate: props.onUseArtifactTemplate,
             canCiteInThread: props.canCiteInThread === true,

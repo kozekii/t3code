@@ -5,6 +5,7 @@ import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { FORK_UNAVAILABLE } from "@t3tools/client-runtime/state/composer-dispatch";
 import { watchShownPage } from "./threadForkNavigation";
 import { useForkFromRun } from "./useForkFromRun";
+import { useRevertToMessage } from "./useRevertToMessage";
 import { useOpenThreadInspector } from "./thread-inspector-navigation";
 import { useSidebarWorkspaceTabs } from "../layout/workspace/useSystemWorkspaceTabBar";
 import { useWorkspaceTabs } from "../layout/workspace/WorkspaceTabsContext";
@@ -1194,6 +1195,21 @@ function ThreadDetailBody(
     props.activePendingApproval === null &&
     props.activePendingUserInput === null;
   const { fork, busy: forking } = useForkFromRun(props.environmentId, props.selectedThread.title);
+  const { isReverting: isRevertingCheckpoint, requestRevert } = useRevertToMessage({
+    environmentId: props.environmentId,
+    threadId: props.selectedThread.id,
+    detailRef: props.selectedThreadDetailRef,
+    composerDraftKey: props.composerDraftKey,
+    isWorking:
+      props.activityRun?.status === "running" ||
+      props.activityRun?.status === "starting" ||
+      props.activityRun?.status === "preparing" ||
+      props.activityRun?.status === "waiting" ||
+      props.runlessWorkActive === true,
+    onRestored: () => {
+      composerEditorRef.current?.focus();
+    },
+  });
   const forkTargetAtom = environmentThreadDetails.latestForkTargetAtom(
     canRunThreadCommand ? props.selectedThreadDetailRef : null,
   );
@@ -1870,6 +1886,15 @@ function ThreadDetailBody(
     // Cancel on the edit banner would discard it.
     onEditPendingMessage:
       isProviderSubagent || pendingMessageEditBlocked ? null : handleEditPendingMessage,
+    onRevertToMessage:
+      !props.canOperateThread ||
+      isProviderSubagent ||
+      composerSlotHidden ||
+      props.draftMode?.interactionLocked ||
+      props.queuedRunEdit !== null
+        ? null
+        : requestRevert,
+    isRevertingCheckpoint,
     contentPresentation: props.contentPresentation,
     syncing: props.syncing,
     threadTitle: props.selectedThread.title,
