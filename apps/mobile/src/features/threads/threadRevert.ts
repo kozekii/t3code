@@ -39,7 +39,7 @@ export function deriveMobileRevertTurnCountByUserMessageId(input: {
   let previousRunId: RunId | null = null;
 
   for (const entry of input.feed) {
-    if (entry.kind !== "message") continue;
+    if (entry.type !== "message") continue;
     const { message } = entry;
     if (message.projectedItem?.visibility === "inherited") continue;
     const ordinal = message.projectedItem?.item.ordinal;
@@ -93,7 +93,11 @@ export function resolveMobileRevertFileRestore(
     | undefined,
   turnCount: number,
 ): MobileRevertFileRestoreKind {
-  if (!projection || !Array.isArray(projection.checkpoints) || !Array.isArray(projection.checkpointScopes)) {
+  if (
+    !projection ||
+    !Array.isArray(projection.checkpoints) ||
+    !Array.isArray(projection.checkpointScopes)
+  ) {
     return null;
   }
   const checkpoint = findRevertCheckpoint(projection, turnCount);

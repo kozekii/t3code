@@ -11,7 +11,7 @@ import {
   type ThreadId,
 } from "@t3tools/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
-import type { OrchestrationV2MessageContext } from "@t3tools/contracts/orchestrationV2";
+import type { OrchestrationMessageContext } from "@t3tools/contracts/composerContext";
 import * as Haptics from "expo-haptics";
 import { msg, useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
@@ -33,7 +33,7 @@ export interface RevertToMessageRequest {
   readonly turnCount: number;
   readonly messageId: MessageId;
   readonly text: string;
-  readonly context?: OrchestrationV2MessageContext;
+  readonly context?: OrchestrationMessageContext;
 }
 
 export function useRevertToMessage(input: {
@@ -60,7 +60,9 @@ export function useRevertToMessage(input: {
           : (appAtomRegistry.get(environmentThreadDetails.quietThreadAtom(input.detailRef))
               ?.projection ?? null);
       const checkpoint =
-        projection && Array.isArray(projection.checkpoints) && Array.isArray(projection.checkpointScopes)
+        projection &&
+        Array.isArray(projection.checkpoints) &&
+        Array.isArray(projection.checkpointScopes)
           ? findRevertCheckpoint(projection, request.turnCount)
           : undefined;
       const commandId = CommandId.make(uuidv4());

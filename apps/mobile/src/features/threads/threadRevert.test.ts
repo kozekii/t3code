@@ -1,13 +1,19 @@
 import type { ThreadCheckpointSummary } from "@t3tools/client-runtime/state/thread-checkpoints";
-import type { ThreadFeedEntry } from "@t3tools/client-runtime/work-log/thread-feed";
+import {
+  buildThreadFeed,
+  type ThreadFeedEntry,
+} from "@t3tools/client-runtime/work-log/thread-feed";
 import {
   CheckpointId,
   CheckpointRef,
   CheckpointScopeId,
   MessageId,
   RunId,
+  ThreadId,
+  TurnItemId,
 } from "@t3tools/contracts/baseSchemas";
-import { describe, expect, it } from "vitest";
+import * as DateTime from "effect/DateTime";
+import { describe, expect, it } from "vite-plus/test";
 
 import {
   deriveMobileRevertTurnCountByUserMessageId,
@@ -21,23 +27,46 @@ function userMessageEntry(input: {
   inputIntent?: "turn_start" | "queued_turn" | "steer" | undefined;
   visibility?: "local" | "inherited";
 }): ThreadFeedEntry {
-  return {
-    id: `msg:${input.id}`,
-    kind: "message",
-    message: {
-      id: MessageId.make(input.id),
-      role: "user",
-      text: "hello",
-      createdAt: "2026-12-26T00:00:00.000Z",
-      updatedAt: "2026-12-26T00:00:00.000Z",
-      runId: RunId.make(input.runId),
-      ...("inputIntent" in input ? { inputIntent: input.inputIntent } : {}),
-      projectedItem: {
-        visibility: input.visibility ?? "local",
-        item: { ordinal: input.ordinal },
+  const timestamp = DateTime.makeUnsafe("2026-12-26T00:00:00.000Z");
+  const threadId = ThreadId.make("thread");
+  const id = TurnItemId.make("item-" + input.id);
+  const [entry] = buildThreadFeed([
+    {
+      position: input.ordinal,
+      visibility: input.visibility ?? "local",
+      sourceThreadId: threadId,
+      sourceItemId: id,
+      item: {
+        id,
+        threadId,
+        runId: RunId.make(input.runId),
+        nodeId: null,
+        providerThreadId: null,
+        providerTurnId: null,
+        nativeItemRef: null,
+        parentItemId: null,
+        ordinal: input.ordinal,
+        status: "completed",
+        title: null,
+        startedAt: timestamp,
+        completedAt: timestamp,
+        updatedAt: timestamp,
+        type: "user_message",
+        messageId: MessageId.make(input.id),
+        createdBy: "user",
+        creationSource: "mobile",
+        inputIntent: input.inputIntent ?? "turn_start",
+        text: "hello",
+        attachments: [],
       },
     },
-  } as unknown as ThreadFeedEntry;
+  ]);
+  if (entry?.type !== "message") throw new Error("Expected a mobile message");
+  if (input.inputIntent === undefined) {
+    const { inputIntent: _intent, ...message } = entry.message;
+    return { ...entry, message };
+  }
+  return entry;
 }
 
 function checkpointSummary(runId: string, turnCount: number): ThreadCheckpointSummary {

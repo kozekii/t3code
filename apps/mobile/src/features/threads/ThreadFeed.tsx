@@ -4625,12 +4625,12 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
       revertProjection != null &&
       Array.isArray(revertProjection.checkpoints) &&
       Array.isArray(revertProjection.checkpointScopes) &&
-      !revertProjection.hasMoreHistory &&
+      !props.historyControls?.hasMoreHistory &&
       findRevertCheckpoint(revertProjection, 0) !== undefined;
     return deriveMobileRevertTurnCountByUserMessageId({
       feed: props.feed,
       checkpoints: revertCheckpoints,
-      historyGaps: revertProjection?.historyGaps,
+      historyGaps: props.historyControls?.gaps,
       threadStartCheckpointAvailable,
       unsettledRunId: unsettledTurnId,
     });
@@ -4638,6 +4638,8 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     props.onRevertToMessage,
     props.feed,
     revertCheckpoints,
+    props.historyControls?.hasMoreHistory,
+    props.historyControls?.gaps,
     revertProjection,
     unsettledTurnId,
   ]);
