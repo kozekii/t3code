@@ -57,8 +57,12 @@ export function useRevertToMessage(input: {
       const projection =
         input.detailRef === null
           ? null
-          : appAtomRegistry.get(environmentThreadDetails.quietThreadAtom(input.detailRef));
-      const checkpoint = findRevertCheckpoint(projection, request.turnCount);
+          : (appAtomRegistry.get(environmentThreadDetails.quietThreadAtom(input.detailRef))
+              ?.projection ?? null);
+      const checkpoint =
+        projection && Array.isArray(projection.checkpoints) && Array.isArray(projection.checkpointScopes)
+          ? findRevertCheckpoint(projection, request.turnCount)
+          : undefined;
       const commandId = CommandId.make(uuidv4());
       const result = await revertCheckpoint({
         environmentId: input.environmentId,
@@ -106,7 +110,8 @@ export function useRevertToMessage(input: {
     const projection =
       input.detailRef === null
         ? null
-        : appAtomRegistry.get(environmentThreadDetails.quietThreadAtom(input.detailRef));
+        : (appAtomRegistry.get(environmentThreadDetails.quietThreadAtom(input.detailRef))
+            ?.projection ?? null);
     const fileRestore = resolveMobileRevertFileRestore(projection, request.turnCount);
 
     const description =

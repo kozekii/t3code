@@ -87,7 +87,9 @@ export function resolveMobileRevertFileRestore(
     | undefined,
   turnCount: number,
 ): MobileRevertFileRestoreKind {
-  if (!projection) return null;
+  if (!projection || !Array.isArray(projection.checkpoints) || !Array.isArray(projection.checkpointScopes)) {
+    return null;
+  }
   const checkpoint = findRevertCheckpoint(projection, turnCount);
   if (checkpoint && checkpoint.status === "ready" && checkpoint.conversationOnly !== true) {
     return "files";

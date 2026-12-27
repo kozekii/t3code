@@ -4613,15 +4613,18 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
       ? environmentThreadDetails.checkpointSummariesAtom(revertActiveRef)
       : NO_CHECKPOINT_SUMMARIES_ATOM,
   );
-  const revertProjection = useAtomValue(
+  const revertDetail = useAtomValue(
     revertActiveRef !== null
       ? environmentThreadDetails.quietThreadAtom(revertActiveRef)
       : NO_REVERT_PROJECTION_ATOM,
   );
+  const revertProjection = revertDetail?.projection ?? null;
   const revertTurnCountByMessageId = useMemo(() => {
     if (props.onRevertToMessage == null) return EMPTY_REVERT_TURN_COUNTS;
     const threadStartCheckpointAvailable =
       revertProjection != null &&
+      Array.isArray(revertProjection.checkpoints) &&
+      Array.isArray(revertProjection.checkpointScopes) &&
       !revertProjection.hasMoreHistory &&
       findRevertCheckpoint(revertProjection, 0) !== undefined;
     return deriveMobileRevertTurnCountByUserMessageId({
