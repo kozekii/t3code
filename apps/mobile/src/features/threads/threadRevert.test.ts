@@ -18,7 +18,7 @@ function userMessageEntry(input: {
   id: string;
   runId: string;
   ordinal: number;
-  inputIntent?: "turn_start" | "queued_turn" | "steer";
+  inputIntent?: "turn_start" | "queued_turn" | "steer" | undefined;
   visibility?: "local" | "inherited";
 }): ThreadFeedEntry {
   return {
@@ -31,7 +31,7 @@ function userMessageEntry(input: {
       createdAt: "2026-12-26T00:00:00.000Z",
       updatedAt: "2026-12-26T00:00:00.000Z",
       runId: RunId.make(input.runId),
-      inputIntent: input.inputIntent ?? "turn_start",
+      ...("inputIntent" in input ? { inputIntent: input.inputIntent } : {}),
       projectedItem: {
         visibility: input.visibility ?? "local",
         item: { ordinal: input.ordinal },

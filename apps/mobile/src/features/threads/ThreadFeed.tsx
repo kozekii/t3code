@@ -3186,7 +3186,7 @@ function renderFeedEntry(
                 </Pressable>
               ) : null}
               {props.onRevertToMessage != null &&
-              !entry.pendingMessage &&
+              (!entry.pendingMessage || entry.acknowledged === true) &&
               props.revertTurnCountByMessageId.has(message.id) ? (
                 <Pressable
                   accessibilityRole="button"

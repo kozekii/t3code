@@ -68,7 +68,13 @@ export function deriveMobileRevertTurnCountByUserMessageId(input: {
       previousRunId = runId;
     }
     if (message.role !== "user" || message.runId === input.unsettledRunId) continue;
-    if (message.inputIntent !== "turn_start" && message.inputIntent !== "queued_turn") continue;
+    if (
+      message.inputIntent !== undefined &&
+      message.inputIntent !== "turn_start" &&
+      message.inputIntent !== "queued_turn"
+    ) {
+      continue;
+    }
     const target = targetByRunId.get(runId);
     if (target !== undefined) byUserMessageId.set(message.id, target);
   }
